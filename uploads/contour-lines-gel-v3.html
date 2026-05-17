@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contour Lines + Band-Fill Gel</title>
+<style>
+  :root {
+    --bg: #F5F1E8;
+    --line: #2A2A2A;
+    --panel: rgba(255, 255, 255, 0.78);
+    --panel-border: rgba(0, 0, 0, 0.08);
+    --text: #2A2A2A;
+    --muted: #888;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; cursor: default; }
+  body {
+    background: var(--bg);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--text);
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+
+  .panel {
+    position: fixed; top: 20px; right: 20px;
+    background: var(--panel);
+    backdrop-filter: blur(16px) saturate(1.2);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    width: 280px;
+    font-size: 12px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.06);
+    transition: transform 0.35s cubic-bezier(.22,.61,.36,1);
+    z-index: 10;
+    max-height: 90vh; overflow-y: auto;
+  }
+  .panel.collapsed { transform: translateX(calc(100% + 30px)); }
+
+  .panel-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 14px; padding-bottom: 12px;
+    border-bottom: 1px solid var(--panel-border);
+    position: sticky; top: 0;
+    background: var(--panel);
+    backdrop-filter: blur(16px);
+  }
+  .panel-header h1 {
+    margin: 0; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);
+  }
+
+  .section-title {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--muted);
+    margin: 14px 0 8px; padding-top: 10px;
+    border-top: 1px solid var(--panel-border);
+  }
+  .section-title:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
+  .section-title .toggle {
+    float: right; font-size: 9px; padding: 2px 6px;
+    border: 1px solid var(--panel-border); border-radius: 3px;
+    cursor: pointer; background: white; color: var(--text);
+    text-transform: none; letter-spacing: 0;
+  }
+  .section-title .toggle.off { background: rgba(0,0,0,0.08); color: var(--muted); }
+
+  .row {
+    display: grid;
+    grid-template-columns: 78px 1fr 42px;
+    align-items: center; gap: 10px;
+    margin-bottom: 8px;
+  }
+  .row label { font-weight: 500; color: var(--text); font-size: 11px; }
+  .row .val { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11px; }
+
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 2px; background: rgba(0,0,0,0.15);
+    border-radius: 2px; outline: none; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--text); cursor: pointer; border: none;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--text); cursor: pointer; border: none;
+  }
+  input[type="color"] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 22px; padding: 0;
+    border: 1px solid var(--panel-border); border-radius: 4px;
+    cursor: pointer; background: transparent;
+  }
+  input[type="color"]::-webkit-color-swatch { border: none; border-radius: 3px; }
+  input[type="color"]::-moz-color-swatch { border: none; border-radius: 3px; }
+
+  .btn-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    margin-top: 14px;
+  }
+  button {
+    padding: 8px 10px; font-size: 11px; font-weight: 500;
+    border: 1px solid var(--panel-border); background: white;
+    color: var(--text); border-radius: 6px; cursor: pointer;
+    transition: all 0.15s; font-family: inherit;
+    letter-spacing: 0.02em;
+  }
+  button:hover { background: var(--text); color: white; }
+  button.primary { background: var(--text); color: white; grid-column: 1 / -1; }
+  button.primary:hover { background: #000; }
+  button.recording { background: #e74c3c; color: white; border-color: #e74c3c; }
+  button.recording:hover { background: #c0392b; }
+
+  .preset-row { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }
+  .preset-row button {
+    flex: 1; padding: 5px 6px; font-size: 10px;
+    text-transform: uppercase; letter-spacing: 0.06em;
+  }
+
+  .toggle-btn {
+    position: fixed; top: 20px; right: 20px;
+    width: 40px; height: 40px;
+    background: var(--panel);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--panel-border);
+    border-radius: 50%;
+    cursor: pointer; display: none;
+    align-items: center; justify-content: center;
+    font-size: 16px; z-index: 10;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+  }
+  .toggle-btn.visible { display: flex; }
+
+  .status {
+    position: fixed; bottom: 20px; left: 20px;
+    font-size: 11px; color: var(--muted);
+    letter-spacing: 0.05em; pointer-events: none;
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .status.show { opacity: 1; }
+
+  .recording-dot {
+    position: fixed; top: 20px; left: 20px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #e74c3c; opacity: 0;
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  .recording-dot.active { opacity: 1; }
+  @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.4); } }
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+<div class="recording-dot" id="recDot"></div>
+<div class="status" id="status"></div>
+
+<button class="toggle-btn" id="toggleBtn" title="Show controls">⚙</button>
+
+<div class="panel" id="panel">
+  <div class="panel-header">
+    <h1>Contour Lines + Gel</h1>
+    <button id="hideBtn" style="padding: 2px 8px; font-size: 10px;">Hide</button>
+  </div>
+
+  <div class="preset-row">
+    <button data-preset="lando">Lando</button>
+    <button data-preset="dense">Dense</button>
+    <button data-preset="bold">Bold</button>
+    <button data-preset="topo">Topo</button>
+  </div>
+
+  <div class="section-title">Pattern</div>
+  <div class="row"><label>Scale</label><input id="scale" type="range" min="0.3" max="6" step="0.05" value="1.6"><span class="val" id="vScale">1.60</span></div>
+  <div class="row"><label>Lines</label><input id="lines" type="range" min="2" max="20" step="1" value="6"><span class="val" id="vLines">6</span></div>
+  <div class="row"><label>Thickness</label><input id="width" type="range" min="0.003" max="0.08" step="0.001" value="0.010"><span class="val" id="vWidth">0.010</span></div>
+  <div class="row"><label>Speed</label><input id="speed" type="range" min="0" max="0.4" step="0.005" value="0.06"><span class="val" id="vSpeed">0.060</span></div>
+  <div class="row"><label>Detail</label><input id="detail" type="range" min="0" max="1" step="0.05" value="0.35"><span class="val" id="vDetail">0.35</span></div>
+
+  <div class="section-title">
+    Gel (ink-flood)
+    <span class="toggle" id="gelToggle" data-on="true">ON</span>
+  </div>
+  <div class="row"><label>Reach</label><input id="gelReach" type="range" min="0.05" max="0.6" step="0.005" value="0.22"><span class="val" id="vGelReach">0.22</span></div>
+  <div class="row"><label>Depth</label><input id="gelDepth" type="range" min="0.3" max="3.0" step="0.05" value="1.4"><span class="val" id="vGelDepth">1.40</span></div>
+  <div class="row"><label>Step shade</label><input id="gelStep" type="range" min="0.02" max="0.20" step="0.005" value="0.08"><span class="val" id="vGelStep">0.080</span></div>
+  <div class="row"><label>Max darken</label><input id="gelMax" type="range" min="0.05" max="0.5" step="0.01" value="0.22"><span class="val" id="vGelMax">0.22</span></div>
+  <div class="row"><label>Falloff</label><input id="gelFall" type="range" min="0.5" max="4.0" step="0.05" value="1.8"><span class="val" id="vGelFall">1.80</span></div>
+  <div class="row"><label>Refract</label><input id="gelRefract" type="range" min="0" max="0.06" step="0.001" value="0.012"><span class="val" id="vGelRefract">0.012</span></div>
+
+  <div class="section-title">Velocity response</div>
+  <div class="row"><label>Stretch</label><input id="velStretch" type="range" min="0" max="2.5" step="0.05" value="0.9"><span class="val" id="vVelStretch">0.90</span></div>
+  <div class="row"><label>Trail</label><input id="velTrail" type="range" min="0" max="0.4" step="0.005" value="0.10"><span class="val" id="vVelTrail">0.100</span></div>
+  <div class="row"><label>Bloom</label><input id="velBloom" type="range" min="0" max="1.5" step="0.02" value="0.45"><span class="val" id="vVelBloom">0.45</span></div>
+  <div class="row"><label>Follow</label><input id="gelFollow" type="range" min="0.05" max="0.8" step="0.01" value="0.22"><span class="val" id="vGelFollow">0.22</span></div>
+
+  <div class="section-title">Colors</div>
+  <div class="row"><label>BG</label><input id="bg" type="color" value="#F5F1E8"><span></span></div>
+  <div class="row"><label>Line</label><input id="line" type="color" value="#2A2A2A"><span></span></div>
+
+  <div class="btn-row">
+    <button id="savePng">Save PNG</button>
+    <button id="record">● Record</button>
+    <button class="primary" id="copyCode">Copy Config JSON</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================================
+   CONTOUR LINES + BAND-FILL GEL CURSOR
+   ----------------------------------------------------------------------------
+   The "gel" isn't a separate shape. The cursor raises an invisible water
+   level over the topographic noise field — bands of contour that fall below
+   this water level get filled with a tier of darker shade. Each successive
+   band is one step darker, so the shading naturally forms tiered "steps"
+   bounded by existing contour lines, just like the Lando Norris site.
+   ----------------------------------------------------------------------------
+   Velocity stretches the influence into a teardrop trailing behind the
+   cursor, and the influence radius blooms slightly with speed.
+   ============================================================================ */
+
+// ---------- Shaders ----------
+const VS = `#version 300 es
+in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
+
+const FS = `#version 300 es
+precision highp float;
+
+uniform vec2  uRes;
+uniform float uTime;
+uniform float uScale, uLines, uWidth, uSpeed, uDetail;
+uniform vec3  uBg, uLine;
+
+// gel + velocity
+uniform vec2  uMouse;        // pixel coords (gl_FragCoord-space, y-up)
+uniform vec2  uVelocity;     // mouse velocity in uv-units per second
+uniform float uMouseAmt;     // 0..1, fades when cursor leaves
+uniform float uGelReach;     // base influence radius (uv units)
+uniform float uGelDepth;     // how high the water level rises (noise units)
+uniform float uGelStep;      // darken added per band of inundation
+uniform float uGelMax;       // max total darken
+uniform float uGelFall;      // shape exponent for influence falloff
+uniform float uGelRefract;   // subtle line warp inside gel
+uniform float uVelStretch;   // anisotropy strength
+uniform float uVelTrail;     // how far center pulls backward
+uniform float uVelBloom;     // size growth with speed
+
+out vec4 outColor;
+
+/* --- 3D Simplex Noise (Ashima Arts / Stefan Gustavson, MIT) --- */
+vec3 mod289(vec3 x){return x - floor(x*(1.0/289.0))*289.0;}
+vec4 mod289(vec4 x){return x - floor(x*(1.0/289.0))*289.0;}
+vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314 * r;}
+float snoise(vec3 v){
+  const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+  const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+  vec3 i  = floor(v + dot(v, C.yyy));
+  vec3 x0 = v - i + dot(i, C.xxx);
+  vec3 g = step(x0.yzx, x0.xyz);
+  vec3 l = 1.0 - g;
+  vec3 i1 = min(g.xyz, l.zxy);
+  vec3 i2 = max(g.xyz, l.zxy);
+  vec3 x1 = x0 - i1 + C.xxx;
+  vec3 x2 = x0 - i2 + C.yyy;
+  vec3 x3 = x0 - D.yyy;
+  i = mod289(i);
+  vec4 p = permute(permute(permute(
+            i.z + vec4(0.0, i1.z, i2.z, 1.0))
+          + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+          + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+  float n_ = 0.142857142857;
+  vec3 ns = n_ * D.wyz - D.xzx;
+  vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+  vec4 x_ = floor(j * ns.z);
+  vec4 y_ = floor(j - 7.0 * x_);
+  vec4 x = x_ *ns.x + ns.yyyy;
+  vec4 y = y_ *ns.x + ns.yyyy;
+  vec4 h = 1.0 - abs(x) - abs(y);
+  vec4 b0 = vec4(x.xy, y.xy);
+  vec4 b1 = vec4(x.zw, y.zw);
+  vec4 s0 = floor(b0)*2.0 + 1.0;
+  vec4 s1 = floor(b1)*2.0 + 1.0;
+  vec4 sh = -step(h, vec4(0.0));
+  vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy;
+  vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww;
+  vec3 p0 = vec3(a0.xy, h.x);
+  vec3 p1 = vec3(a0.zw, h.y);
+  vec3 p2 = vec3(a1.xy, h.z);
+  vec3 p3 = vec3(a1.zw, h.w);
+  vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+  p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+  vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+  m = m * m;
+  return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+}
+
+float contourField(vec2 uv) {
+  float t = uTime * uSpeed;
+  float n  = snoise(vec3(uv * uScale,        t       )) * 1.0;
+  n       += snoise(vec3(uv * uScale * 2.1,  t * 1.4 )) * uDetail * 0.55;
+  n       += snoise(vec3(uv * uScale * 4.3,  t * 1.9 )) * uDetail * 0.25;
+  return n;
+}
+
+void main() {
+  float mn = min(uRes.x, uRes.y);
+  vec2 uv      = (gl_FragCoord.xy - 0.5 * uRes) / mn;
+  vec2 mouseUv = (uMouse           - 0.5 * uRes) / mn;
+
+  // ----- Anisotropic distance from cursor (stretched along velocity) -----
+  vec2 toCursor = uv - mouseUv;
+  float velMag  = length(uVelocity);
+  float distEff;
+  if (velMag > 1e-4) {
+    vec2 velDir = uVelocity / velMag;
+    float along = dot(toCursor, velDir);
+    float perp  = dot(toCursor, vec2(-velDir.y, velDir.x));
+    float clamped = clamp(velMag, 0.0, 4.0);
+    float stretch = 1.0 + clamped * uVelStretch;
+    // Pull the influence centre backward so a tail trails behind the cursor
+    along += clamped * uVelTrail;
+    distEff = length(vec2(along / stretch, perp));
+  } else {
+    distEff = length(toCursor);
+  }
+
+  // Effective radius blooms with speed
+  float radius = uGelReach * (1.0 + min(velMag, 3.0) * uVelBloom);
+
+  // Smooth influence: 1 at cursor, → 0 past radius
+  float r = clamp(distEff / radius, 0.0, 1.0);
+  float infl = pow(1.0 - r, uGelFall) * uMouseAmt;
+
+  // ----- Sample contour field (with subtle refraction inside gel) -----
+  float distNorm = dot(toCursor, toCursor);
+  vec2  refractDir = (distNorm > 1e-6) ? normalize(toCursor) : vec2(0.0);
+  vec2  sampleUv = uv - refractDir * infl * uGelRefract;
+  float n = contourField(sampleUv);
+
+  // ----- Line rendering (anti-aliased contour) -----
+  float bands = n * uLines;
+  float d = 0.5 - abs(fract(bands) - 0.5);
+  float aa = max(fwidth(bands) * 0.5, 0.0005);
+  float onLine = 1.0 - smoothstep(uWidth, uWidth + aa, d);
+
+  // ----- Band-fill gel: "water level" rises with influence -----
+  // The water surface is at n = waterN. Pixels whose n falls below it are
+  // "underwater"; the number of bands they're underwater determines how
+  // many tiers of darken stack on them.
+  float waterN  = -uGelDepth + 2.0 * uGelDepth * infl;
+  float depthBands = (waterN - n) * uLines;
+  // floor → discrete tiers bounded exactly by contour lines
+  float tiers = floor(max(depthBands, 0.0));
+  float darken = clamp(tiers * uGelStep, 0.0, uGelMax);
+  // soft fade-in at the outer rim so tiers don't pop in abruptly
+  darken *= smoothstep(0.0, 0.15, infl);
+
+  // ----- Compose -----
+  vec3 bgTinted = uBg * (1.0 - darken);
+  vec3 col = mix(bgTinted, uLine, onLine);
+  outColor = vec4(col, 1.0);
+}`;
+
+// ---------- WebGL setup ----------
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: true });
+if (!gl) { document.body.innerHTML = '<p style="padding:40px;font-family:sans-serif">WebGL2 required.</p>'; throw new Error('No WebGL2'); }
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+const vbo = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+const aPos = gl.getAttribLocation(prog, 'aPos');
+gl.enableVertexAttribArray(aPos);
+gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+const U = Object.fromEntries(
+  ['uRes','uTime','uScale','uLines','uWidth','uSpeed','uDetail','uBg','uLine',
+   'uMouse','uVelocity','uMouseAmt','uGelReach','uGelDepth','uGelStep','uGelMax',
+   'uGelFall','uGelRefract','uVelStretch','uVelTrail','uVelBloom']
+    .map(name => [name, gl.getUniformLocation(prog, name)])
+);
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width  = Math.floor(window.innerWidth  * dpr);
+  canvas.height = Math.floor(window.innerHeight * dpr);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------- Mouse + velocity tracking ----------
+const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
+// Both target and smoothed positions are in canvas-pixel coordinates with
+// y measured from the bottom (matching gl_FragCoord).
+let mouseTarget = { x: canvas.width * 0.5, y: canvas.height * 0.5 };
+let mouseSmooth = { ...mouseTarget };
+let mousePrev   = { ...mouseTarget };       // previous smoothed position (for velocity)
+let velSmooth   = { x: 0, y: 0 };           // smoothed velocity in uv units/sec
+let mouseAmt = 0;
+
+window.addEventListener('pointermove', e => {
+  mouseTarget.x = e.clientX * dpr();
+  mouseTarget.y = (window.innerHeight - e.clientY) * dpr();
+  mouseAmt = 1.0;
+});
+window.addEventListener('pointerleave', () => { mouseAmt = 0; });
+window.addEventListener('pointerenter', () => { mouseAmt = 1.0; });
+
+// ---------- Controls ----------
+const $ = id => document.getElementById(id);
+const ctrls = Object.fromEntries(
+  ['scale','lines','width','speed','detail','bg','line',
+   'gelReach','gelDepth','gelStep','gelMax','gelFall','gelRefract',
+   'velStretch','velTrail','velBloom','gelFollow']
+    .map(k => [k, $(k)])
+);
+const labels = Object.fromEntries(
+  ['scale','lines','width','speed','detail',
+   'gelReach','gelDepth','gelStep','gelMax','gelFall','gelRefract',
+   'velStretch','velTrail','velBloom','gelFollow']
+    .map(k => [k, $('v' + k.charAt(0).toUpperCase() + k.slice(1))])
+);
+
+const PRESETS = {
+  lando: {
+    scale:1.6, lines:6, width:0.010, speed:0.06, detail:0.35,
+    gelReach:0.22, gelDepth:1.4, gelStep:0.08, gelMax:0.22, gelFall:1.8, gelRefract:0.012,
+    velStretch:0.9, velTrail:0.10, velBloom:0.45, gelFollow:0.22,
+    bg:'#F5F1E8', line:'#2A2A2A',
+  },
+  dense: {
+    scale:2.8, lines:14, width:0.012, speed:0.08, detail:0.45,
+    gelReach:0.20, gelDepth:1.2, gelStep:0.05, gelMax:0.22, gelFall:2.0, gelRefract:0.012,
+    velStretch:0.8, velTrail:0.08, velBloom:0.40, gelFollow:0.22,
+    bg:'#F5F1E8', line:'#2A2A2A',
+  },
+  bold: {
+    scale:1.2, lines:5, width:0.040, speed:0.10, detail:0.20,
+    gelReach:0.28, gelDepth:1.6, gelStep:0.11, gelMax:0.32, gelFall:1.5, gelRefract:0.02,
+    velStretch:1.0, velTrail:0.14, velBloom:0.55, gelFollow:0.20,
+    bg:'#FFFFFF', line:'#000000',
+  },
+  topo: {
+    scale:2.2, lines:10, width:0.008, speed:0.04, detail:0.60,
+    gelReach:0.24, gelDepth:1.3, gelStep:0.06, gelMax:0.24, gelFall:1.7, gelRefract:0.015,
+    velStretch:0.85, velTrail:0.10, velBloom:0.40, gelFollow:0.22,
+    bg:'#F0EEE5', line:'#3A4A2B',
+  },
+};
+
+function applyPreset(name) {
+  const p = PRESETS[name]; if (!p) return;
+  for (const k of Object.keys(p)) if (ctrls[k]) ctrls[k].value = p[k];
+  document.body.style.background = p.bg;
+}
+document.querySelectorAll('[data-preset]').forEach(b => {
+  b.addEventListener('click', () => applyPreset(b.dataset.preset));
+});
+ctrls.bg.addEventListener('input', () => document.body.style.background = ctrls.bg.value);
+
+// Gel toggle
+let gelEnabled = true;
+const gelToggle = $('gelToggle');
+gelToggle.addEventListener('click', () => {
+  gelEnabled = !gelEnabled;
+  gelToggle.textContent = gelEnabled ? 'ON' : 'OFF';
+  gelToggle.classList.toggle('off', !gelEnabled);
+});
+
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+// Panel show/hide
+const panel = $('panel'), toggle = $('toggleBtn'), hide = $('hideBtn');
+hide.addEventListener('click', () => { panel.classList.add('collapsed'); toggle.classList.add('visible'); });
+toggle.addEventListener('click', () => { panel.classList.remove('collapsed'); toggle.classList.remove('visible'); });
+
+const status = $('status');
+function flash(msg) {
+  status.textContent = msg; status.classList.add('show');
+  clearTimeout(flash._t);
+  flash._t = setTimeout(() => status.classList.remove('show'), 1800);
+}
+
+// Save PNG / Copy config / Record video
+$('savePng').addEventListener('click', () => {
+  renderOnce();
+  canvas.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `contour-gel-${Date.now()}.png`;
+    a.click();
+    flash('PNG saved');
+  });
+});
+
+$('copyCode').addEventListener('click', async () => {
+  const cfg = {};
+  for (const k of Object.keys(ctrls)) cfg[k] = isNaN(+ctrls[k].value) ? ctrls[k].value : +ctrls[k].value;
+  try { await navigator.clipboard.writeText(JSON.stringify(cfg, null, 2)); flash('Config copied'); }
+  catch (e) { console.log(cfg); flash('Copy failed (see console)'); }
+});
+
+let recorder = null, recChunks = [];
+const recBtn = $('record'), recDot = $('recDot');
+recBtn.addEventListener('click', () => {
+  if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
+  const stream = canvas.captureStream(60);
+  let mime = 'video/mp4;codecs=avc1';
+  if (!MediaRecorder.isTypeSupported(mime)) mime = 'video/webm;codecs=vp9';
+  if (!MediaRecorder.isTypeSupported(mime)) mime = 'video/webm';
+  recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12_000_000 });
+  recChunks = [];
+  recorder.ondataavailable = e => { if (e.data.size) recChunks.push(e.data); };
+  recorder.onstop = () => {
+    const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+    const blob = new Blob(recChunks, { type: mime });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `contour-gel-${Date.now()}.${ext}`; a.click();
+    recBtn.textContent = '● Record'; recBtn.classList.remove('recording'); recDot.classList.remove('active');
+    flash(`Saved .${ext}`);
+  };
+  recorder.start();
+  recBtn.textContent = '■ Stop'; recBtn.classList.add('recording'); recDot.classList.add('active');
+  flash('Recording…');
+});
+
+// ---------- Render loop ----------
+const t0 = performance.now();
+let lastT = t0;
+let mouseAmtSmooth = 0;
+
+function renderOnce() {
+  const now = performance.now();
+  const dt = Math.min((now - lastT) / 1000, 1/30);
+  lastT = now;
+
+  // Spring-follow mouse
+  const follow = +ctrls.gelFollow.value;
+  const k = 1 - Math.exp(-follow * 60 * dt);
+  mouseSmooth.x += (mouseTarget.x - mouseSmooth.x) * k;
+  mouseSmooth.y += (mouseTarget.y - mouseSmooth.y) * k;
+
+  // Velocity from smoothed position, then itself smoothed.
+  // Normalize to "viewport-min-dim per second" so the shader gets a stable unit.
+  const mn = Math.min(canvas.width, canvas.height);
+  const rawVX = (mouseSmooth.x - mousePrev.x) / Math.max(dt, 1e-4) / mn;
+  const rawVY = (mouseSmooth.y - mousePrev.y) / Math.max(dt, 1e-4) / mn;
+  mousePrev.x = mouseSmooth.x; mousePrev.y = mouseSmooth.y;
+  const velK = 1 - Math.exp(-12 * dt);
+  velSmooth.x += (rawVX - velSmooth.x) * velK;
+  velSmooth.y += (rawVY - velSmooth.y) * velK;
+
+  // Fade mouseAmt smoothly
+  const target = gelEnabled ? mouseAmt : 0;
+  mouseAmtSmooth += (target - mouseAmtSmooth) * (1 - Math.exp(-6 * dt));
+
+  gl.uniform2f (U.uRes, canvas.width, canvas.height);
+  gl.uniform1f (U.uTime, (now - t0) / 1000);
+  gl.uniform1f (U.uScale, +ctrls.scale.value);
+  gl.uniform1f (U.uLines, +ctrls.lines.value);
+  gl.uniform1f (U.uWidth, +ctrls.width.value);
+  gl.uniform1f (U.uSpeed, +ctrls.speed.value);
+  gl.uniform1f (U.uDetail, +ctrls.detail.value);
+  gl.uniform3fv(U.uBg, hexToRgb(ctrls.bg.value));
+  gl.uniform3fv(U.uLine, hexToRgb(ctrls.line.value));
+  gl.uniform2f (U.uMouse, mouseSmooth.x, mouseSmooth.y);
+  gl.uniform2f (U.uVelocity, velSmooth.x, velSmooth.y);
+  gl.uniform1f (U.uMouseAmt, mouseAmtSmooth);
+  gl.uniform1f (U.uGelReach, +ctrls.gelReach.value);
+  gl.uniform1f (U.uGelDepth, +ctrls.gelDepth.value);
+  gl.uniform1f (U.uGelStep,  +ctrls.gelStep.value);
+  gl.uniform1f (U.uGelMax,   +ctrls.gelMax.value);
+  gl.uniform1f (U.uGelFall,  +ctrls.gelFall.value);
+  gl.uniform1f (U.uGelRefract, +ctrls.gelRefract.value);
+  gl.uniform1f (U.uVelStretch, +ctrls.velStretch.value);
+  gl.uniform1f (U.uVelTrail,   +ctrls.velTrail.value);
+  gl.uniform1f (U.uVelBloom,   +ctrls.velBloom.value);
+
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+
+function frame() {
+  for (const k of Object.keys(labels)) {
+    const raw = ctrls[k].value;
+    const v = +raw;
+    labels[k].textContent = (k === 'lines') ? String(v|0) : v.toFixed(raw.includes('.') && raw.split('.')[1].length >= 3 ? 3 : 2);
+  }
+  renderOnce();
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>
