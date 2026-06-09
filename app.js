@@ -326,21 +326,47 @@
 
   document.querySelectorAll('[data-reveal], [data-reveal-text]').forEach((el) => io.observe(el));
 
-  // ── Build "more work" grid ────────────────────────────────────────────
+  // ── Build "more work" grid — Salesforce-themed superbadge rail ────────
+  // Each card is a hex superbadge with a status (sketch / wip / earned)
+  // and a 2-3 letter glyph. Designed so it'll convert cleanly to real
+  // Salesforce Trailhead superbadges later (Apex Specialist, Lightning
+  // Web Components Specialist, etc).
   const more = [
-    { ttl: 'Tilemap experiment', cat: 'Unity / 2D',     hue: 200 },
-    { ttl: 'Lightning shader',   cat: 'GLSL',           hue: 60  },
-    { ttl: 'Apex trigger studies', cat: 'Salesforce',   hue: 134 },
-    { ttl: 'Webaudio ambient', cat: 'Web · WIP',        hue: 280 },
-    { ttl: 'CRM dashboard refresh', cat: 'Solarbot',    hue: 24  },
-    { ttl: 'Procedural rooms', cat: 'Unity / Tools',    hue: 170 },
+    { ttl: 'Tilemap experiment',     cat: 'Unity · 2D',       glyph: 'TM',  status: 'sketch' },
+    { ttl: 'Lightning shader',       cat: 'GLSL',             glyph: 'GL',  status: 'wip'    },
+    { ttl: 'Apex trigger studies',   cat: 'Salesforce · Apex',glyph: 'APX', status: 'earned' },
+    { ttl: 'Webaudio ambient',       cat: 'Web · WIP',        glyph: 'WA',  status: 'sketch' },
+    { ttl: 'CRM dashboard refresh',  cat: 'Solarbot',         glyph: 'CRM', status: 'earned' },
+    { ttl: 'Procedural rooms',       cat: 'Unity · Tools',    glyph: 'PR',  status: 'wip'    },
+    { ttl: 'LWC component sketches', cat: 'Salesforce · LWC', glyph: 'LWC', status: 'sketch' },
+    { ttl: 'Flow automation kata',   cat: 'Salesforce · Flow',glyph: 'FLW', status: 'sketch' },
   ];
+
+  const STATUS_LABEL = { sketch: 'Sketch', wip: 'In progress', earned: 'Earned' };
+
+  // Hex SVG — superbadge silhouette w/ inner ring + highlight panel
+  const hexSvg = `
+    <svg viewBox="0 0 116 132" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path class="fill"   d="M58 3 L107 31 L107 101 L58 129 L9 101 L9 31 Z" fill="#00A1E0"/>
+      <path class="fill-2" d="M58 3 L107 31 L107 101 L58 129 Z"               fill="#0089BF"/>
+      <path class="ring"   d="M58 14 L97 36 L97 96 L58 118 L19 96 L19 36 Z"   fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.4"/>
+      <path d="M58 22 L90 40 L58 58 L26 40 Z" fill="rgba(255,255,255,0.08)"/>
+    </svg>`;
+
   const grid = document.getElementById('moreGrid');
-  more.forEach((m) => {
+  more.forEach((m, i) => {
     const a = document.createElement('a');
-    a.className = 'card'; a.href = '#';
+    a.className = `card ${m.status === 'sketch' ? 'locked' : ''} ${m.status === 'wip' ? 'wip' : ''}`.trim();
+    a.href = '#';
     a.innerHTML = `
-      <div class="ph" style="filter:hue-rotate(${m.hue}deg)"></div>
+      <span class="status ${m.status}">${STATUS_LABEL[m.status]}</span>
+      <span class="idx">${String(i + 1).padStart(2, '0')}</span>
+      <div class="badge">
+        <div class="hex">
+          ${hexSvg}
+          <div class="glyph">${m.glyph}</div>
+        </div>
+      </div>
       <div class="info">
         <span class="ttl">${m.ttl}</span>
         <span class="cat">${m.cat}</span>
@@ -350,6 +376,60 @@
   });
   // re-bind hover targets (cards were just added)
   bindHoverGrow();
+
+  // ── Pinned vertical→horizontal scroll for the superbadge rail ─────────
+  // Section is taller than the viewport; while it's pinned via position:
+  // sticky, vertical scroll progress is mapped to translateX on the track.
+  // Lenis is already smoothing scroll position, so binding 1:1 feels buttery.
+  const morePin      = document.getElementById('morePin');
+  const moreViewport = document.getElementById('moreViewport');
+  const progressBar  = document.getElementById('moreProgress');
+
+  let mTrackDistance = 0;   // px of horizontal travel needed
+  let mTargetX = 0;         // where the track wants to be
+  let mCurrentX = 0;        // where it currently is (eased)
+
+  function measureMore() {
+    if (!morePin || !grid || !moreViewport) return;
+    const trackW = grid.scrollWidth;
+    const viewW  = moreViewport.clientWidth;
+    mTrackDistance = Math.max(0, trackW - viewW);
+
+    // Speed multiplier: on phones, make 1 px of scroll cover more horizontal
+    // distance so users aren't pinned for 4 screen heights.
+    const mult = window.innerWidth < 720 ? 1.6 : 1.15;
+    const scrollDistance = mTrackDistance / mult;
+    morePin.style.height = (window.innerHeight + scrollDistance) + 'px';
+    updateMore();
+  }
+
+  function updateMore() {
+    if (!morePin) return;
+    const rect = morePin.getBoundingClientRect();
+    const totalScroll = morePin.offsetHeight - window.innerHeight;
+    let progress = totalScroll > 0 ? (-rect.top) / totalScroll : 0;
+    progress = Math.max(0, Math.min(1, progress));
+    mTargetX = -progress * mTrackDistance;
+    if (progressBar) progressBar.style.width = (progress * 100).toFixed(2) + '%';
+  }
+
+  // Independent RAF for smoothing — light secondary easing on top of Lenis.
+  // (Direct binding looks fine, but a tiny lerp masks subpixel jitter when
+  //  the wheel is flung fast.)
+  function moreTick() {
+    mCurrentX += (mTargetX - mCurrentX) * 0.22;
+    if (Math.abs(mTargetX - mCurrentX) < 0.05) mCurrentX = mTargetX;
+    grid.style.transform = `translate3d(${mCurrentX.toFixed(2)}px, 0, 0)`;
+    requestAnimationFrame(moreTick);
+  }
+  requestAnimationFrame(moreTick);
+
+  measureMore();
+  window.addEventListener('resize', measureMore);
+  // Re-measure once Akira loads (cards reflow slightly)
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureMore);
+  window.addEventListener('scroll', updateMore, { passive: true });
+  updateMore();
 
   // ── Live local time ───────────────────────────────────────────────────
   const tEl = document.getElementById('localTime');

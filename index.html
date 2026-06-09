@@ -316,38 +316,176 @@
   /* Curved divider hidden — contour is unbroken from hero to footer */
   .curve, .foot-curve{ display:none !important; }
 
-  /* ── More work grid ───────────────────────────────────────────────── */
-  .more{ background:transparent; padding:80px var(--pad) 120px; }
+  /* ── Sketches / Superbadges rail (pinned, vertical scroll → horizontal) ── */
+  .more{ background:transparent; }
+  /* .more-pin is the tall outer that owns the scroll distance. Height
+     is set in JS to (viewport + horizontal scroll distance). */
+  .more-pin{ position: relative; }
+  /* .more-sticky pins to top of viewport for the duration of .more-pin.
+     Inside it: header, the horizontal viewport, and the foot/progress bar. */
+  .more-sticky{
+    position: sticky; top: 0;
+    height: 100vh; width: 100%;
+    display: flex; flex-direction: column; justify-content: center;
+    gap: 28px;
+    padding: 80px 0 40px;
+    overflow: hidden;
+  }
   .more-head{
-    max-width:var(--content-w); margin:0 auto 40px;
-    display:flex; justify-content:space-between; align-items:center;
+    flex: 0 0 auto;
+    max-width:var(--content-w); margin:0 auto; width:100%;
+    padding: 0 var(--pad);
+    display:flex; justify-content:space-between; align-items:flex-end; gap:16px;
   }
+  .more-head .title-block{ display:flex; flex-direction:column; gap:8px; }
+  .more-head .sub{
+    display:flex; align-items:center; gap:8px;
+    font-family:"JetBrains Mono", monospace; font-size:10px;
+    letter-spacing:.08em; text-transform:uppercase; color:var(--ink-3);
+  }
+  .sf-mark{
+    display:inline-grid; place-items:center;
+    width:18px; height:18px; border-radius:4px;
+    background:#00A1E0; color:#fff;
+    font-family:"Space Grotesk", sans-serif; font-weight:700;
+    font-size:9px; letter-spacing:0;
+    box-shadow: 0 2px 8px rgba(0,161,224,0.35);
+  }
+  /* The viewport clips the translating track */
+  .more-viewport{
+    flex: 0 1 auto;
+    width: 100%;
+    overflow: hidden;
+    padding: 4px 0;
+  }
+  /* The track is laid out at natural width and slid via translate3d. */
   .more-grid{
-    max-width:var(--content-w); margin:0 auto;
-    display:grid; grid-template-columns: repeat(3, 1fr); gap:20px;
+    display:flex; gap:18px;
+    padding: 0 var(--pad);
+    width: max-content;
+    will-change: transform;
   }
+
   .card{
-    aspect-ratio: 4 / 3;
-    border-radius:12px; overflow:hidden;
+    flex: 0 0 clamp(240px, 26vw, 300px);
+    aspect-ratio: 3 / 4;
+    scroll-snap-align: start;
+    border-radius:14px; overflow:hidden;
     background: rgba(245,241,232,0.78);
     backdrop-filter: blur(6px);
     position:relative;
     border:.5px solid var(--line);
-    transition: transform .5s cubic-bezier(.2,.8,.2,1), background .3s ease;
+    display:flex; flex-direction:column;
+    transition: transform .5s cubic-bezier(.2,.8,.2,1), background .3s ease, border-color .3s ease;
   }
-  .card:hover{ background: rgba(245,241,232,0.92); }
-  .card:hover{ transform: translateY(-4px); }
-  .card .ph{
-    position:absolute; inset:0;
+  .card:hover{ background: rgba(245,241,232,0.94); transform: translateY(-4px); border-color: rgba(0,161,224,0.35); }
+
+  /* hex badge surface — top portion of card */
+  .card .badge{
+    flex: 1 1 auto;
+    position:relative;
+    display:grid; place-items:center;
+    padding: 24px 20px 8px;
     background:
-      repeating-linear-gradient(45deg, rgba(26,26,26,.04) 0 8px, transparent 8px 16px);
+      radial-gradient(circle at 50% 38%, rgba(0,161,224,0.10), transparent 62%);
   }
+  .card .hex{
+    width: 116px; height: 132px;
+    position:relative;
+    filter: drop-shadow(0 8px 22px rgba(0,161,224,0.22));
+    transition: transform .5s cubic-bezier(.2,.8,.2,1), filter .4s ease;
+  }
+  .card:hover .hex{ transform: rotate(-4deg) translateY(-2px); }
+  .card .hex svg{ width:100%; height:100%; display:block; }
+  .card .hex .glyph{
+    position:absolute; inset:0; display:grid; place-items:center;
+    font-family:"Space Grotesk", sans-serif; font-weight:700;
+    font-size: 28px; color:#fff;
+    letter-spacing:-0.01em;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.15);
+  }
+
+  /* locked / sketch state — desaturated, ink-tinted */
+  .card.locked .hex{ filter: drop-shadow(0 4px 10px rgba(26,26,26,0.10)); }
+  .card.locked .hex .fill{ fill: rgba(26,26,26,0.14); }
+  .card.locked .hex .fill-2{ fill: rgba(26,26,26,0.06); }
+  .card.locked .hex .ring{ stroke: rgba(26,26,26,0.18); }
+  .card.locked .hex .glyph{ color: var(--ink-3); text-shadow:none; }
+
+  /* wip — amber accent */
+  .card.wip .hex{ filter: drop-shadow(0 6px 16px rgba(217,150,40,0.28)); }
+  .card.wip .hex .fill{ fill: #D99628; }
+  .card.wip .hex .fill-2{ fill: #B57A1C; }
+
+  /* status pill */
+  .card .status{
+    position:absolute; left:12px; top:12px;
+    font-family:"JetBrains Mono", monospace; font-size:9px;
+    letter-spacing:.12em; text-transform:uppercase;
+    padding: 5px 9px 4px; border-radius: 999px;
+    border: .5px solid var(--line);
+    background: rgba(245,241,232,0.7);
+    backdrop-filter: blur(6px);
+    color: var(--ink-2);
+    display:inline-flex; align-items:center; gap:6px;
+  }
+  .card .status::before{
+    content:""; width:6px; height:6px; border-radius:50%;
+    background: currentColor; opacity:.7;
+  }
+  .card .status.earned{ background:#00A1E0; color:#fff; border-color:#00A1E0; }
+  .card .status.wip{ background:#D99628; color:#fff; border-color:#D99628; }
+
+  /* index counter top-right */
+  .card .idx{
+    position:absolute; right:14px; top:14px;
+    font-family:"JetBrains Mono", monospace; font-size:10px;
+    letter-spacing:.08em; color: var(--ink-3);
+  }
+
+  /* info row below badge */
   .card .info{
-    position:absolute; left:16px; right:16px; bottom:16px;
-    display:flex; justify-content:space-between; align-items:end;
+    flex: 0 0 auto;
+    display:flex; flex-direction:column; gap:6px;
+    padding: 12px 18px 18px;
   }
-  .card .info .ttl{ font-family:"Space Grotesk"; font-weight:500; font-size:18px; letter-spacing:-0.01em; }
-  .card .info .cat{ font-family:"JetBrains Mono", monospace; font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-3); }
+  .card .info .ttl{
+    font-family:"Space Grotesk", sans-serif; font-weight:500;
+    font-size: 17px; letter-spacing:-0.01em; color: var(--ink);
+    line-height: 1.22;
+  }
+  .card .info .cat{
+    font-family:"JetBrains Mono", monospace; font-size:10px;
+    letter-spacing:.08em; text-transform:uppercase; color:var(--ink-3);
+  }
+
+  /* footer of the rail — scroll hint + progress bar */
+  .more-foot{
+    flex: 0 0 auto;
+    max-width:var(--content-w); margin: 0 auto; width:100%;
+    padding: 0 var(--pad);
+    display:flex; justify-content:space-between; align-items:center; gap:16px;
+    font-family:"JetBrains Mono", monospace; font-size:10px;
+    letter-spacing:.08em; text-transform:uppercase; color:var(--ink-3);
+  }
+  .more-foot .drag-hint{ display:flex; align-items:center; gap:8px; }
+  .more-foot .drag-hint .arr{
+    display:inline-block;
+    animation: arr-bob 2.2s ease-in-out infinite;
+  }
+  @keyframes arr-bob{
+    0%,100%{ transform: translateY(0); }
+    50%   { transform: translateY(4px); }
+  }
+  .more-foot .progress{
+    position:relative; flex: 0 0 240px; height: 2px;
+    background: rgba(26,26,26,0.10); border-radius:2px;
+    overflow:hidden;
+  }
+  .more-foot .progress .bar{
+    position:absolute; left:0; top:0; bottom:0;
+    background:#00A1E0; width: 0%;
+  }
 
   /* ── Footer / contact ─────────────────────────────────────────────── */
   .foot{
@@ -470,18 +608,122 @@
   }
   [data-reveal-text].in .word{ transform: translateY(0); }
 
-  /* small screens — soften */
-  @media (max-width: 860px){
-    .topbar .nav{ display:none; }
-    .hero-stage{ padding-top:90px; }
-    .hero-meta{ right:var(--pad); top:auto; bottom:120px; transform:none; text-align:right; }
-    .intro-grid{ grid-template-columns:1fr; gap:36px; }
-    .work-row{ grid-template-columns: 1fr; gap:8px; }
-    .work-row .meta{ align-items:flex-start; text-align:left; flex-direction:row; gap:12px; }
-    .more-grid{ grid-template-columns: 1fr; }
-    .foot-inner{ grid-template-columns:1fr; }
-    .foot-bottom{ grid-template-columns: 1fr 1fr; }
-    .cur-preview{ display:none; }
+  /* ── Responsive ─────────────────────────────────────────────────────── */
+
+  /* Tablet — squeeze the grid, tighten padding */
+  @media (max-width: 1024px){
+    :root{ --pad: clamp(20px, 4vw, 32px); }
+    .intro{ padding: 120px var(--pad) 80px; }
+    .intro-grid{ gap: 40px; }
+    .work{ padding: 40px var(--pad) 60px; }
+    .more{ padding: 60px var(--pad) 80px; }
+    /* horizontal scroll rail handles tablet naturally — no grid override */
+    .foot{ padding: 90px var(--pad) 48px; }
+  }
+
+  /* Mobile — full reflow */
+  @media (max-width: 720px){
+    :root{ --pad: 20px; }
+    html,body{ font-size: 15px; }
+
+    /* Topbar — keep nav visible but compact */
+    .topbar{ padding: 14px var(--pad); }
+    .topbar .nav{ display: flex; gap: 2px; }
+    .nav a{ font-size: 12px; padding: 7px 11px; }
+
+    /* Hero — use small-viewport height so iOS chrome doesn't crop */
+    .hero{ min-height: 100svh; }
+    .hero-stage{ padding: 78px var(--pad) 0; }
+
+    /* Hero meta moves to top-right, under the topbar — leaves bottom for marquee + geo pill */
+    .hero-meta{
+      position: absolute;
+      right: var(--pad); top: 76px; bottom: auto; left: auto;
+      transform: none; text-align: right; max-width: 60vw;
+    }
+    .hero-meta .arr{ display:block; margin-bottom: 10px; font-size: 13px; }
+    .hero-meta h2{ font-size: 13px; line-height: 1.35; }
+
+    /* Geo pill — slightly smaller, sits above marquee */
+    .geo-pill{ left: var(--pad); bottom: 18px; padding: 6px 6px 6px 11px; gap: 8px; }
+    .geo-pill .txt{ font-size: 9px; }
+    .geo-pill .globe{ width: 26px; height: 26px; font-size: 12px; }
+
+    /* Marquee — slightly smaller so even one word fills the row */
+    .marquee{ padding: 18px 0 22px; }
+    .marquee-track{ gap: 28px; }
+    .marquee-item{ font-size: clamp(56px, 18vw, 110px); }
+
+    /* Intro */
+    .intro{ padding: 80px var(--pad) 60px; }
+    .intro-grid{ grid-template-columns: 1fr; gap: 28px; }
+    .intro h2{ font-size: clamp(28px, 7.5vw, 40px); }
+    .intro .side p{ max-width: none; margin-bottom: 22px; }
+    .btn-circle{ --size: 112px; font-size: 13px; }
+
+    /* Featured work — single column, name + meta stack vertically with breathing room */
+    .work{ padding: 30px var(--pad) 50px; }
+    .work-head{ margin-bottom: 22px; }
+    .work-row{
+      grid-template-columns: 1fr; gap: 10px;
+      padding: 24px 0;
+    }
+    .work-row .name{ font-size: clamp(30px, 9.5vw, 48px); }
+    .work-row .meta{
+      flex-direction: row; align-items: center; text-align: left;
+      gap: 12px; font-size: 11px;
+    }
+    .work-row .meta .cat{ font-size: 9px; }
+    .work-row .meta .date{ font-size: 11px; }
+    /* hover-shift looks broken without a cursor — neutralize on touch */
+    .work-list[data-hover="true"] .work-row[data-hot="true"] .name{ transform: none; }
+
+    /* More work — 2-up square cards read better than 1 wide */
+    .more-sticky{ padding: 70px 0 32px; gap: 20px; }
+    .more-head{
+      flex-direction: column; align-items: flex-start; gap: 10px;
+    }
+    .more-grid{ gap: 14px; padding: 0 var(--pad); }
+    .card{ flex: 0 0 clamp(200px, 62vw, 240px); aspect-ratio: 3 / 4; border-radius: 12px; }
+    .card .hex{ width: 92px; height: 104px; }
+    .card .hex .glyph{ font-size: 22px; }
+    .card .info{ padding: 10px 14px 14px; }
+    .card .info .ttl{ font-size: 14px; }
+    .card .info .cat{ font-size: 9px; }
+    .more-foot{ gap: 12px; }
+    .more-foot .progress{ flex: 1 1 auto; max-width: 160px; }
+
+    /* Footer */
+    .foot{ padding: 70px var(--pad) 36px; }
+    .foot-inner{ grid-template-columns: 1fr; gap: 28px; }
+    .foot h3{ font-size: clamp(40px, 11vw, 64px); }
+    .pillrow{ gap: 8px; margin-top: 24px; }
+    .pill{ padding: 10px 14px; font-size: 12px; }
+    .foot-bottom{
+      grid-template-columns: 1fr 1fr; gap: 20px 16px;
+      margin-top: 56px;
+    }
+    .foot-bottom .col .v{ font-size: 13px; }
+    .foot-bottom .col:last-child .k{ text-align: left !important; }
+    .foot-bottom .socials{ justify-content: flex-start; gap: 12px; }
+
+    .cur-preview, .work-stack{ display: none !important; }
+  }
+
+  /* Very small phones — keep the nav from wrapping, shrink the headline a touch more */
+  @media (max-width: 380px){
+    .nav a{ padding: 6px 8px; font-size: 11px; }
+    .marquee-item{ font-size: clamp(48px, 19vw, 88px); }
+    .btn-circle{ --size: 100px; font-size: 12px; }
+    .foot-bottom{ grid-template-columns: 1fr; }
+  }
+
+  /* Touch / coarse pointer — kill the cursor + the cursor-following project preview */
+  @media (hover: none), (pointer: coarse){
+    .cur, .cur-preview, .work-stack{ display: none !important; }
+    body{ cursor: auto !important; }
+    /* Disable the dim-others hover effect on touch — nothing to "hover" against */
+    .work-list[data-hover="true"] .work-row{ opacity: 1; }
   }
 </style>
 </head>
@@ -545,7 +787,7 @@
       <span>Building games, CRMs, and curious little systems.</span>
       <em><br/>I like problems that sit between design, code &amp; play.</em>
     </h2>
-    <div class="side" data-reveal>
+    <div class="side">
       <p>Currently studying — and shipping side projects on Unity, Salesforce, and the open web. Always somewhere between a prototype and a deadline.</p>
       <button class="btn-circle" data-magnet aria-label="About me">
         <span class="arr">↗</span>
@@ -593,14 +835,27 @@
 <!-- Curved transition -->
 <div class="curve" aria-hidden="true"></div>
 
-<!-- More work grid -->
+<!-- More work grid (pinned vertical→horizontal scroll · Salesforce-themed) -->
 <section class="more">
-  <div class="more-head">
-    <span class="mono">Sketches &amp; experiments</span>
-    <span class="mono">Always in progress</span>
-  </div>
-  <div class="more-grid" id="moreGrid">
-    <!-- Cards inserted by JS so they share thumb data -->
+  <div class="more-pin" id="morePin">
+    <div class="more-sticky">
+      <div class="more-head">
+        <div class="title-block">
+          <span class="mono">Sketches &amp; experiments</span>
+          <div class="sub"><span class="sf-mark">SF</span>Soon · Salesforce Superbadges via Trailhead</div>
+        </div>
+        <span class="mono">Keep scrolling ↓</span>
+      </div>
+      <div class="more-viewport" id="moreViewport">
+        <div class="more-grid" id="moreGrid">
+          <!-- Cards inserted by JS so they share thumb data -->
+        </div>
+      </div>
+      <div class="more-foot">
+        <span class="drag-hint"><span class="arr">↓</span> Scroll to advance</span>
+        <div class="progress"><span class="bar" id="moreProgress"></span></div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -639,7 +894,7 @@
 <!-- Tweaks defaults (host parses this JSON and rewrites on edit) -->
 <script>
   window.TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
-    "accentHue": 217,
+    "accentHue": 94,
     "cursorStyle": "off",
     "marqueeSpeed": 32,
     "smoothScroll": true,
